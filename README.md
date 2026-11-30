@@ -22,6 +22,9 @@ why. That refusal is the product.
 (Python 3.10+, Astropy 6+; runs fully offline). Details under
 [Install](#install).
 
+
+![bjd terminal demo](docs/demo.gif)
+
 ## Demo
 
 ```console
