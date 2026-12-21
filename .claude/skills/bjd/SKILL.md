@@ -18,8 +18,10 @@ not crash, it silently shifts every time by seconds to over a minute.
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/bjd
+pip install bjd
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/bjd`
 
 This provides the `bjd` command. Verify an install any time with
 `bjd check`, which recomputes a built-in reference case and prints PASS

@@ -18,7 +18,7 @@ you can see the shift instead of trusting it.
 If you do not state `--format` and `--scale`, `bjd` refuses and tells you
 why. That refusal is the product.
 
-**Quick install:** `pip install git+https://github.com/RakTikoo/bjd`
+**Quick install:** `pip install bjd`
 (Python 3.10+, Astropy 6+; runs fully offline). Details under
 [Install](#install).
 
@@ -63,8 +63,10 @@ it explicitly: --scale utc, --scale tt, --scale tai or --scale tdb.
 ## Install
 
 ```console
-$ pip install git+https://github.com/RakTikoo/bjd
+$ pip install bjd
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/bjd`
 
 Requires Python ≥ 3.10 and Astropy ≥ 6. Everything runs **offline**: the
 conversion uses Astropy's built-in ephemeris and bundled leap-second
