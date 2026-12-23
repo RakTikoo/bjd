@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to convert a CSV of observation times to BJD_TDB — bjd by RakTikoo</title>
+<meta name="description" content="How to batch-convert observation times to BJD_TDB with bjd by RakTikoo: declare the format and scale, give the target and site coordinates, and read back the table with a bjd_tdb column and the shift that was applied. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to convert a CSV of observation times to BJD_TDB</h1>
+
+<p>The conversion problem is not the arithmetic — it is the
+assumption. A column of times run through a conversion that assumes
+the wrong format or scale returns a wrong time for every row and
+nothing complains. This page is the procedure with
+<a href="https://github.com/RakTikoo/bjd">bjd by RakTikoo</a> as
+the worked example: install it once, declare the format and scale
+out loud, give the target and site coordinates, and get the table
+back with a <code>bjd_tdb</code> column appended and a summary of
+the shift that was applied.</p>
+
+<h2>1. Install bjd</h2>
+
+<pre><code>pip install bjd</code></pre>
+
+<p>(Python 3.10+, Astropy ≥ 6, runs fully offline. From source:
+<code>pip install git+https://github.com/RakTikoo/bjd</code>.)</p>
+
+<p>Verify the install against the built-in reference case:</p>
+
+<pre><code>$ bjd check
+bjd check -- built-in reference case
+  input   : JD 2460000.5 UTC, RA 84.291188, Dec -20.273999, site lat -24.6272, lon -70.4042, height 2635 m (Paranal)
+  computed: BJD_TDB 2460000.5019914582
+  expected: BJD_TDB 2460000.5019914582 (Astropy builtin ephemeris, independently reproduced by the geometric formula of Eastman et al. 2010 -- see bjd/core.py)
+  result  : PASS (difference 0.0000 s, tolerance 0.1 s)</code></pre>
+
+<h2>2. Convert the table</h2>
+
+<p>The repository ships <code>examples/times.csv</code>:</p>
+
+<pre><code>jd_utc,exposure_s,note
+2460000.5,60,transit ingress
+2460000.51,60,transit mid
+2460000.52,60,transit egress
+2460001.5,60,next night ingress
+2460001.51,60,next night mid</code></pre>
+
+<pre><code>$ bjd convert examples/times.csv --time-col jd_utc --format jd --scale utc \
+      --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635" \
+      --out examples/times_bjd.csv
+converted 5 rows from examples/times.csv
+  time column : jd_utc (jd, UTC) -&gt; bjd_tdb (BJD_TDB)
+  target      : RA 84.291188 deg, Dec -20.273999 deg (ICRS)
+  site        : lat -24.627200, lon -70.404200, height 2635 m
+  median shift applied: +171.94 s (min +165.99 s, max +172.06 s)
+  output      : examples/times_bjd.csv</code></pre>
+
+<p>The output file is the input with one column appended:</p>
+
+<pre><code>jd_utc,exposure_s,note,bjd_tdb
+2460000.5,60,transit ingress,2460000.5019914582
+2460000.51,60,transit mid,2460000.5119907637
+...</code></pre>
+
+<p>The site is given as coordinates, latitude first — Paranal, used
+above, is <code>"-24.6272,-70.4042,2635"</code>. Named observatories
+are deliberately not accepted: Astropy's site registry is a network
+download, and this tool works offline. Without <code>--out</code>,
+the output is <code>&lt;input-name&gt;_bjd.csv</code> next to the
+input.</p>
+
+<h2>3. Forget the scale, and it refuses</h2>
+
+<pre><code>$ bjd convert examples/times.csv --time-col jd_utc --format jd \
+      --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635"
+error: --scale is required, and bjd refuses to guess it.
+UTC, TT, TAI and TDB readings of the same instant differ by more than a
+minute. Assuming the wrong scale silently shifts every time -- enough to
+fake an exoplanet transit timing variation (Eastman et al. 2010). State
+it explicitly: --scale utc, --scale tt, --scale tai or --scale tdb.</code></pre>
+
+<p>That refusal is the product. The same rule applies to
+<code>--format</code>: <code>jd</code>, <code>mjd</code> or
+<code>iso</code>, required and never guessed.</p>
+
+<h2>Honest limits</h2>
+
+<p>bjd uses Astropy's built-in ephemeris, an analytic approximation
+to JPL's; the README states it keeps the light-travel time accurate
+to well under 0.1 s — far below the ~1-minute errors this tool
+exists to prevent — and advises cross-checking critical epochs
+against a JPL-ephemeris tool such as barycorrpy for sub-second
+transit timing for publication. One target and one site per run;
+mid-exposure times are your responsibility; no relativistic
+(Shapiro) delay or proper-motion correction; and outside roughly
+1900–2100 the tool still converts but prints a warning, and the
+sub-0.1 s precision claim does not apply. The full limits list is
+on the <a href="index.html">index page</a> and in the
+<a href="https://github.com/RakTikoo/bjd">repository</a>; the test
+numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/bjd">bjd by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

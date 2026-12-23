@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results — bjd by RakTikoo</title>
+<meta name="description" content="bjd's own numbers, taken from the repository README on 2026-12-22: 26 tests covering the pinned known-value case, both refusal rules, and the CSV and FITS paths; version 0.1.0.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Measured results</h1>
+
+<p>These are bjd's own numbers, taken from the
+<a href="https://github.com/RakTikoo/bjd">repository</a>
+README on 2026-12-22 (bjd 0.1.0). The README states few
+numbers, so this page is short rather than padded.</p>
+
+<h2>The test suite</h2>
+
+<table>
+  <tr><th>Measure</th><th>Count</th></tr>
+  <tr><td>Tests (stdlib <code>unittest</code>)</td><td>26</td></tr>
+  <tr><td>Version the README's release links point to</td><td>0.1.0</td></tr>
+</table>
+
+<pre><code>$ python3 run_tests.py</code></pre>
+
+<p>Per the README, the 26 tests cover: the pinned known-value case,
+both refusal rules, JD/MJD/ISO/TT input paths, CSV and FITS round
+trips, the <code>check</code> subcommand, adversarial inputs (empty
+file, missing column, malformed site, site name, impossible
+latitude) — all of which must fail with clean one-line errors,
+never tracebacks — plus the regression tests from the 2026-11-17
+adversarial review in <code>REVIEW.md</code> (non-finite or
+implausible site height, ISO <code>T</code> separator, BOM-prefixed
+CSV, <code>--out</code> equal to the input, one-line corrupt-file
+errors).</p>
+
+<p>The built-in self-check pins one reference case: JD 2460000.5
+UTC at Paranal for RA 84.291188, Dec -20.273999 computes BJD_TDB
+2460000.5019914582, matching the expected 2460000.5019914582 with
+difference 0.0000 s at tolerance 0.1 s. Per the README, the
+expected value was independently reproduced to better than 1 ms
+by the direct geometric formula of Eastman et al. (2010).</p>
+
+<h2>What is not measured</h2>
+
+<ul>
+  <li><strong>No JPL-ephemeris comparison is reported here.</strong> The README describes the built-in ephemeris as keeping the light-travel time accurate to well under 0.1 s, and advises a JPL-ephemeris cross-check for sub-second publication timing; it does not report a measured comparison on this page's source.</li>
+  <li>The test cases are the project's own. They pin the behaviour the README describes; they are not independent validation.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/bjd">bjd by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

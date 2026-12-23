@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How do I convert observation times in a table to BJD_TDB without guessing the time scale? — bjd by RakTikoo</title>
+<meta name="description" content="A column of Julian Dates is meaningless until you know its format and scale — and the wrong assumption silently shifts every time by seconds to over a minute. bjd batch-converts a CSV or FITS table to BJD_TDB, and refuses to run unless you declare the format and scale out loud.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "bjd by RakTikoo",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": "https://github.com/RakTikoo/bjd"
+}
+</script>
+</head>
+<body>
+
+<h1>How do I convert observation times in a table to BJD_TDB without guessing the time scale?</h1>
+
+<p><strong>Exoplanet and transit work lives and dies by time standards.
+A column of Julian Dates is meaningless until you know its format
+(JD? MJD? ISO?) and its scale (UTC? TT? TAI? TDB?) — and the wrong
+assumption does not crash, it silently shifts every time by seconds
+to over a minute.</strong> That is enough to fake a transit timing
+variation (Eastman, Siverd &amp; Gaudi 2010, PASP, 122, 935).</p>
+
+<p><a href="https://github.com/RakTikoo/bjd">bjd</a> is the
+file-level tool: point it at a CSV or FITS table, state the format
+and scale out loud, and get the same table back with a
+<code>bjd_tdb</code> column appended — plus a summary showing how
+large the correction was, so you can see the shift instead of
+trusting it. If you do not state <code>--format</code> and
+<code>--scale</code>, bjd refuses and tells you why. That refusal
+is the product.</p>
+
+<h2>What it does</h2>
+
+<table>
+  <tr><th>Input</th><th>Output</th><th>Notes</th></tr>
+  <tr><td>A CSV or FITS table with a time column</td><td>The same table with a <code>bjd_tdb</code> column appended</td><td>All columns are carried through. Output format follows the <code>--out</code> suffix: <code>.csv</code> for CSV, <code>.fits</code> for FITS.</td></tr>
+  <tr><td>Declared format: <code>jd</code>, <code>mjd</code> or <code>iso</code></td><td>BJD_TDB = TDB + light-travel time</td><td>Evaluated with Astropy's <code>Time.light_travel_time</code> (built-in ephemeris), per Eastman, Siverd &amp; Gaudi (2010).</td></tr>
+  <tr><td>Declared scale: <code>utc</code>, <code>tt</code>, <code>tai</code> or <code>tdb</code></td><td>A summary showing the median shift applied</td><td>The shift includes the scale offset (e.g. TDB−UTC ≈ 69.2 s in 2023) as well as the light-travel term (at most ≈ 500 s).</td></tr>
+</table>
+
+<h2>Install</h2>
+
+<pre><code>pip install bjd</code></pre>
+
+<p>Requires Python ≥ 3.10 and Astropy ≥ 6. Everything runs offline:
+the conversion uses Astropy's built-in ephemeris and bundled
+leap-second tables, and the tool disables network downloads for its
+data files. Other routes — from source, a release wheel, pipx, uv,
+Homebrew, Scoop — are in the
+<a href="https://github.com/RakTikoo/bjd">repository</a>.</p>
+
+<p>Verify the install against a built-in reference case:</p>
+
+<pre><code>$ bjd check
+bjd check -- built-in reference case
+  input   : JD 2460000.5 UTC, RA 84.291188, Dec -20.273999, site lat -24.6272, lon -70.4042, height 2635 m (Paranal)
+  computed: BJD_TDB 2460000.5019914582
+  expected: BJD_TDB 2460000.5019914582 (Astropy builtin ephemeris, independently reproduced by the geometric formula of Eastman et al. 2010 -- see bjd/core.py)
+  result  : PASS (difference 0.0000 s, tolerance 0.1 s)</code></pre>
+
+<h2>Guides</h2>
+
+<ul>
+  <li><a href="convert-a-csv-of-observation-times-to-bjd-tdb.html">How to convert a CSV of observation times to BJD_TDB</a> — the full demo run on the shipped example file, and the refusal you get when the scale is missing, with the real output.</li>
+  <li><a href="numbers.html">Measured results</a> — the test count and the version, taken from the repository README.</li>
+</ul>
+
+<h2>What this is not</h2>
+
+<p>Stated plainly, bjd does <strong>not</strong>:</p>
+
+<ul>
+  <li><strong>Guess the format or scale.</strong> Both are required and never guessed. A trailing <code>Z</code> on an ISO time is refused — state the scale with <code>--scale</code> instead.</li>
+  <li><strong>Accept named observatories.</strong> Astropy's site registry is a network download, and this tool works offline — give the site as <code>"lat,lon,height_m"</code> instead.</li>
+  <li><strong>Handle mixed targets or sites in one run.</strong> A table is assumed to be observations of a single target from a single observatory. Mixed-target tables need one run each.</li>
+  <li><strong>Fix mid-exposure times for you.</strong> bjd converts the times you give it; if your column holds exposure <em>start</em> times, add half the exposure before converting.</li>
+  <li><strong>Apply relativistic (Shapiro) delay or proper-motion correction.</strong> At the precision of the built-in ephemeris these are below a millisecond for typical targets.</li>
+  <li><strong>Catch every swapped site.</strong> A swapped <code>--site</code> that stays in range cannot be caught — only out-of-range swaps are refused. Check the printed site line.</li>
+</ul>
+
+<p>The full limits list is in the
+<a href="https://github.com/RakTikoo/bjd">repository README</a>.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/bjd">bjd by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
