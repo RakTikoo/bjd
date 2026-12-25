@@ -42,6 +42,11 @@ bjd convert times.csv --time-col jd_utc --format jd --scale utc --ra 84.291188 -
   direction.
 - `--site` is the observatory as `"lat,lon,height_m"` — latitude first.
   Named observatories are not accepted; give coordinates.
+- `--mid-exposure` names a per-row exposure-time column in seconds; each
+  time is shifted by half its exposure before the conversion, so the
+  output is the barycentric time at mid-exposure. Optional — without it
+  the conversion is unchanged. A named column that is missing, or holds
+  missing, non-numeric, non-finite or negative values, is refused.
 - All input columns are carried through. Output format follows the
   `--out` suffix (`.csv` or `.fits`); without `--out` the output is
   `<input-name>_bjd.csv` next to the input.
@@ -68,9 +73,10 @@ output should be used.
   critical epochs against a JPL-ephemeris tool such as barycorrpy.
 - One target and one site per run; a mixed-target table needs one run per
   target.
-- Mid-exposure times are your responsibility: the tool converts the times
-  it is given, so add half the exposure first if the column holds
-  exposure-start times.
+- Mid-exposure times use `--mid-exposure`: if the column holds
+  exposure-start times and the table has a per-row exposure column in
+  seconds, the flag shifts each time by half its exposure before
+  converting. Without the flag, the times are converted exactly as given.
 - No relativistic (Shapiro) delay and no proper-motion correction of the
   target.
 - The sub-0.1 s precision claim covers roughly 1900–2100; outside that
