@@ -141,10 +141,48 @@ def validate_target(ra, dec):
         raise BjdError(f"--dec {dec} is outside [-90, 90] degrees.")
 
 
-def to_bjd_tdb(values, fmt, scale, ra_deg, dec_deg, location):
+def _mid_exposure_seconds(values):
+    """Validate a per-row exposure column (seconds); return a float array.
+
+    A missing (masked), non-numeric, non-finite or negative exposure is a
+    user error: shifting by half of an unknown exposure would silently
+    misplace the time, which is the kind of mistake this tool exists to
+    refuse rather than guess.
+    """
+    mask = getattr(values, "mask", None)
+    if mask is not None:
+        try:
+            has_masked = bool(np.any(mask))
+        except Exception:
+            has_masked = False
+        if has_masked:
+            raise BjdError("the mid-exposure column contains missing values; "
+                           "fix or remove those rows first.")
+    try:
+        seconds = np.asarray([float(v) for v in values], dtype=float)
+    except (TypeError, ValueError):
+        raise BjdError("the mid-exposure column contains values that are "
+                       "not numbers; every exposure must be a number of "
+                       "seconds.")
+    if seconds.size == 0:
+        raise BjdError("the mid-exposure column is empty: nothing to shift.")
+    if not np.all(np.isfinite(seconds)):
+        raise BjdError("the mid-exposure column contains missing or "
+                       "non-finite values; fix or remove those rows first.")
+    if np.any(seconds < 0.0):
+        raise BjdError("the mid-exposure column contains negative values; "
+                       "an exposure must be zero or positive seconds.")
+    return seconds
+
+
+def to_bjd_tdb(values, fmt, scale, ra_deg, dec_deg, location,
+               mid_exposure_s=None):
     """Convert an array of times to BJD_TDB.
 
     ``values`` is a sequence of floats for fmt jd/mjd, or strings for iso.
+    When ``mid_exposure_s`` is given, it is a per-row exposure time in
+    seconds and each input time is shifted by half its exposure before the
+    conversion, so the result is the barycentric time at mid-exposure.
     Returns (bjd_times, input_times) as Astropy Time objects.
     """
     # Validate everything here as well as in the CLI, so direct library
@@ -209,6 +247,15 @@ def to_bjd_tdb(values, fmt, scale, ra_deg, dec_deg, location):
                     "expected forms like '2023-02-25 00:00:00' or "
                     "'2023-02-25T00:00:00' (no trailing 'Z' -- state the "
                     "scale with --scale).")
+    if mid_exposure_s is not None:
+        exposure = _mid_exposure_seconds(mid_exposure_s)
+        if exposure.size != len(times):
+            raise BjdError("the mid-exposure column has a different number "
+                           "of rows than the time column; they must match.")
+        # Shift to mid-exposure before the barycentric conversion, so the
+        # light-travel time is evaluated at the mid-exposure instant.
+        times = times + (exposure / 2.0) * u.s
+
     target = SkyCoord(ra=float(ra_deg) * u.deg, dec=float(dec_deg) * u.deg,
                       frame="icrs")
     ltt = times.light_travel_time(target, location=location,
