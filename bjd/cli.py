@@ -2,7 +2,8 @@
 
 Subcommands:
   bjd convert FILE --time-col COL --format jd|mjd|iso --scale utc|tt|tai|tdb
-              --ra DEG --dec DEG --site "lat,lon,height_m" [--out FILE]
+              --ra DEG --dec DEG --site "lat,lon,height_m"
+              [--mid-exposure COL] [--out FILE]
   bjd check   -- verify the converter against a built-in known value
 
 --format and --scale have NO defaults on purpose. If either is missing the
@@ -63,6 +64,11 @@ def build_parser():
     conv.add_argument("--site", required=True,
                         help='observatory as "lat,lon,height_m" '
                              '(e.g. "-24.6272,-70.4042,2635" for Paranal)')
+    conv.add_argument("--mid-exposure", default=None, metavar="COLUMN",
+                      help="name of a per-row exposure-time column in "
+                           "seconds; each time is shifted by half its "
+                           "exposure before the BJD conversion, so the "
+                           "output is the barycentric time at mid-exposure")
     conv.add_argument("--out", default=None,
                       help="output file (default: <input>_bjd.csv; use a "
                            ".fits suffix for FITS output)")
@@ -121,8 +127,17 @@ def cmd_convert(args):
                        "refusing to overwrite it. Rename or remove it "
                        "first.")
 
+    exposure = None
+    if args.mid_exposure is not None:
+        if args.mid_exposure not in table.colnames:
+            raise BjdError(f"mid-exposure column '{args.mid_exposure}' not "
+                           f"found in {args.file}. Available columns: "
+                           + ", ".join(table.colnames))
+        exposure = table[args.mid_exposure]
+
     bjd, times = core.to_bjd_tdb(table[args.time_col], args.format,
-                                 args.scale, args.ra, args.dec, location)
+                                 args.scale, args.ra, args.dec, location,
+                                 mid_exposure_s=exposure)
     table["bjd_tdb"] = bjd.jd
 
     if args.out:
@@ -165,6 +180,9 @@ def cmd_convert(args):
     print(f"converted {len(table)} rows from {args.file}")
     print(f"  time column : {args.time_col} "
           f"({args.format}, {args.scale.upper()}) -> bjd_tdb (BJD_TDB)")
+    if args.mid_exposure is not None:
+        print(f"  mid-exposure: column '{args.mid_exposure}' "
+              "(half applied before conversion)")
     print(f"  target      : RA {args.ra} deg, Dec {args.dec} deg (ICRS)")
     print(f"  site        : lat {lat:.6f}, lon {lon:.6f}, "
           f"height {height:.0f} m")

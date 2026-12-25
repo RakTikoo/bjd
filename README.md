@@ -48,6 +48,20 @@ jd_utc,exposure_s,note,bjd_tdb
 ...
 ```
 
+If the `jd_utc` column holds exposure *start* times and the table has an
+exposure column in seconds, add `--mid-exposure exposure_s` to convert the
+mid-exposure instants instead:
+
+```console
+$ bjd convert examples/times.csv --time-col jd_utc --format jd --scale utc \
+      --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635" \
+      --mid-exposure exposure_s --out examples/times_bjd.csv
+```
+
+Each time is shifted by half its row's `exposure_s` value (30 s for these
+rows) before the BJD conversion. Without the flag the output is exactly as
+before.
+
 Forget the scale, and this happens instead:
 
 ```console
@@ -169,9 +183,13 @@ your input readings, so it includes the scale offset (e.g. TDB−UTC ≈
 - **One target, one site per run.** A table is assumed to be observations
   of a single target from a single observatory — true for essentially
   all transit follow-up tables. Mixed-target tables need one run each.
-- **Mid-exposure times are your responsibility.** `bjd` converts the
-  times you give it; if your column holds exposure *start* times, add
-  half the exposure before converting.
+- **Mid-exposure times use `--mid-exposure`.** If your column holds
+  exposure *start* times and the table has a per-row exposure column in
+  seconds, pass `--mid-exposure COLUMN` and `bjd` shifts each time by
+  half that row's exposure before converting. Without the flag the
+  conversion is unchanged; a named column that is missing, empty,
+  non-numeric or negative is refused with a clear error rather than
+  guessed.
 - **No relativistic (Shapiro) delay or proper-motion correction.** At
   the precision of the built-in ephemeris these are below a millisecond
   for typical targets; Eastman et al. (2010) discuss when they matter.
