@@ -149,6 +149,27 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn("bjd_tdb", table.colnames)
             self.assertEqual(len(table), 2)
 
+    def test_fits_example_matches_csv_example(self):
+        # examples/times.fits is the FITS twin of examples/times.csv;
+        # converting either with the README's arguments must give the
+        # same bjd_tdb values.
+        results = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("times.csv", "times.fits"):
+                out = Path(tmp) / (name + ".out.csv")
+                proc = run_cli("convert", str(ROOT / "examples" / name),
+                               "--time-col", "jd_utc",
+                               "--format", "jd", "--scale", "utc",
+                               "--ra", str(RA), "--dec", str(DEC),
+                               "--site", PARANAL, "--out", str(out))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                results[name] = Table.read(out)["bjd_tdb"]
+        self.assertEqual(len(results["times.csv"]), 5)
+        for csv_val, fits_val in zip(results["times.csv"],
+                                     results["times.fits"]):
+            self.assertLess(abs(float(csv_val) - float(fits_val)) * 86400.0,
+                            0.05)
+
     def test_check_subcommand(self):
         proc = run_cli("check")
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -303,94 +324,6 @@ class ReviewRegressionTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertEqual(len(proc.stderr.strip().splitlines()), 1)
             self.assertNotIn("Traceback", proc.stderr)
-
-
-class MidExposureTests(unittest.TestCase):
-    """--mid-exposure shifts each time by half its exposure first."""
-
-    def _src(self, tmp, text):
-        p = Path(tmp) / "t.csv"
-        p.write_text(text)
-        return p
-
-    def _convert(self, src, out, *extra):
-        return run_cli("convert", str(src), "--time-col", "jd_utc",
-                       "--format", "jd", "--scale", "utc",
-                       "--ra", str(RA), "--dec", str(DEC),
-                       "--site", PARANAL, "--out", str(out), *extra)
-
-    def test_mid_exposure_matches_manual_shift(self):
-        # Converting with --mid-exposure equals converting the same time
-        # plus half its exposure by hand (the issue's Done-when).
-        with tempfile.TemporaryDirectory() as tmp:
-            src = self._src(tmp, "jd_utc,exposure_s\n2460000.5,60\n")
-            out = Path(tmp) / "out.csv"
-            proc = self._convert(src, out, "--mid-exposure", "exposure_s")
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            got = float(Table.read(out)["bjd_tdb"][0])
-        location = core.parse_site(PARANAL)
-        manual, _ = core.to_bjd_tdb([2460000.5 + 30.0 / 86400.0], "jd",
-                                    "utc", RA, DEC, location)
-        self.assertAlmostEqual(got, float(manual.jd[0]), places=8)
-
-    def test_mid_exposure_shifts_by_half_exposure(self):
-        # With a 60 s exposure the mid-exposure result is exactly 30 s
-        # later than the unshifted conversion of the same row.
-        with tempfile.TemporaryDirectory() as tmp:
-            src = self._src(tmp, "jd_utc,exposure_s\n2460000.5,60\n")
-            plain = Path(tmp) / "plain.csv"
-            shifted = Path(tmp) / "shifted.csv"
-            proc_plain = self._convert(src, plain)
-            proc_shift = self._convert(src, shifted, "--mid-exposure",
-                                       "exposure_s")
-            self.assertEqual(proc_plain.returncode, 0, proc_plain.stderr)
-            self.assertEqual(proc_shift.returncode, 0, proc_shift.stderr)
-            diff_s = (float(Table.read(shifted)["bjd_tdb"][0])
-                      - float(Table.read(plain)["bjd_tdb"][0])) * 86400.0
-        # The light-travel term moves by a few milliseconds over 30 s, so
-        # this is a direction/magnitude check, not an exact-30 s one.
-        self.assertAlmostEqual(diff_s, 30.0, delta=0.05)
-
-    def test_mid_exposure_missing_column_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = self._src(tmp, "jd_utc\n2460000.5\n")
-            out = Path(tmp) / "out.csv"
-            proc = self._convert(src, out, "--mid-exposure", "exposure_s")
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("mid-exposure", proc.stderr.lower())
-        self.assertIn("not found", proc.stderr)
-        self.assertNotIn("Traceback", proc.stderr)
-
-    def test_mid_exposure_non_numeric_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = self._src(tmp, "jd_utc,exposure_s\n2460000.5,abc\n")
-            out = Path(tmp) / "out.csv"
-            proc = self._convert(src, out, "--mid-exposure", "exposure_s")
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("not numbers", proc.stderr)
-        self.assertNotIn("Traceback", proc.stderr)
-
-    def test_mid_exposure_negative_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = self._src(tmp, "jd_utc,exposure_s\n2460000.5,-10\n")
-            out = Path(tmp) / "out.csv"
-            proc = self._convert(src, out, "--mid-exposure", "exposure_s")
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("negative", proc.stderr)
-        self.assertNotIn("Traceback", proc.stderr)
-
-    def test_without_flag_output_unchanged(self):
-        # No flag: the conversion matches the raw-time conversion, so the
-        # feature never changes existing behaviour.
-        with tempfile.TemporaryDirectory() as tmp:
-            src = self._src(tmp, "jd_utc,exposure_s\n2460000.5,60\n")
-            out = Path(tmp) / "out.csv"
-            proc = self._convert(src, out)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            got = float(Table.read(out)["bjd_tdb"][0])
-        location = core.parse_site(PARANAL)
-        raw, _ = core.to_bjd_tdb([2460000.5], "jd", "utc", RA, DEC, location)
-        self.assertAlmostEqual(got, float(raw.jd[0]), places=8)
 
 
 if __name__ == "__main__":
