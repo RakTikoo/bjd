@@ -62,6 +62,16 @@ Each time is shifted by half its row's `exposure_s` value (30 s for these
 rows) before the BJD conversion. Without the flag the output is exactly as
 before.
 
+The same works on FITS input. `examples/times.fits` is a FITS copy of
+`examples/times.csv` written by `examples/make_fits_example.py`; converting it
+with the same arguments gives the same `bjd_tdb` values:
+
+```console
+$ bjd convert examples/times.fits --time-col jd_utc --format jd --scale utc \
+      --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635" \
+      --out examples/times_bjd_fits.csv
+```
+
 Forget the scale, and this happens instead:
 
 ```console

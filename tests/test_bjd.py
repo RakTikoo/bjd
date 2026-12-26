@@ -393,5 +393,43 @@ class MidExposureTests(unittest.TestCase):
         self.assertAlmostEqual(got, float(raw.jd[0]), places=8)
 
 
+class ExampleTests(unittest.TestCase):
+    """The committed FITS example answers the same as the CSV walkthrough."""
+
+    def test_fits_example_matches_csv_route(self):
+        args = ("--time-col", "jd_utc", "--format", "jd", "--scale", "utc",
+                "--ra", str(RA), "--dec", str(DEC), "--site", PARANAL)
+        csv_example = ROOT / "examples" / "times.csv"
+        fits_example = ROOT / "examples" / "times.fits"
+        csv_table = Table.read(csv_example)
+        fits_table = Table.read(fits_example)
+        # The FITS file holds the same rows and columns as the CSV one.
+        self.assertEqual(fits_table.colnames, csv_table.colnames)
+        self.assertEqual(len(fits_table), len(csv_table))
+        self.assertEqual(list(fits_table["exposure_s"]),
+                         list(csv_table["exposure_s"]))
+        self.assertEqual(list(fits_table["note"]), list(csv_table["note"]))
+        for a, b in zip(fits_table["jd_utc"], csv_table["jd_utc"]):
+            self.assertAlmostEqual(float(a), float(b), places=8)
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_out = Path(tmp) / "times_bjd_csv.csv"
+            fits_out = Path(tmp) / "times_bjd_fits.csv"
+            proc_csv = run_cli("convert", str(csv_example), *args,
+                               "--out", str(csv_out))
+            proc_fits = run_cli("convert", str(fits_example), *args,
+                                "--out", str(fits_out))
+            self.assertEqual(proc_csv.returncode, 0, proc_csv.stderr)
+            self.assertEqual(proc_fits.returncode, 0, proc_fits.stderr)
+            csv_result = Table.read(csv_out)
+            fits_result = Table.read(fits_out)
+        self.assertEqual(list(fits_result["note"]),
+                         list(csv_result["note"]))
+        self.assertEqual(len(fits_result), len(csv_result))
+        for from_csv, from_fits in zip(csv_result["bjd_tdb"],
+                                       fits_result["bjd_tdb"]):
+            diff_s = abs(float(from_csv) - float(from_fits)) * 86400.0
+            self.assertLess(diff_s, 0.05)
+
+
 if __name__ == "__main__":
     unittest.main()
