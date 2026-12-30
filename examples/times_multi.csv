@@ -1,0 +1,5 @@
+jd_utc,exposure_s,note,ra,dec
+2460000.5,60,first visit A,84.291188,-20.273999
+2460000.51,60,first visit B,150.0,20.0
+2460000.52,60,second visit A,84.291188,-20.273999
+2460000.53,60,second visit B,150.0,20.0

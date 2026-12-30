@@ -402,6 +402,33 @@ class TargetColumnTests(unittest.TestCase):
                        "--format", "jd", "--scale", "utc",
                        "--site", PARANAL, "--out", str(out), *extra)
 
+    def test_mixed_target_example_matches_fixed_coordinates(self):
+        source = ROOT / "examples" / "times_multi.csv"
+        rows = Table.read(source)
+        targets = set(zip(rows["ra"], rows["dec"]))
+        self.assertEqual(len(targets), 2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "mixed.csv"
+            proc = self._convert(source, out, "--ra-col", "ra", "--dec-col", "dec")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            mixed = Table.read(out)
+            self.assertEqual(list(mixed["jd_utc"]), list(rows["jd_utc"]))
+
+            # Use the same times in both fixed-target runs. Only compare the
+            # rows that belong to the target of the current run.
+            for index, (ra, dec) in enumerate(sorted(targets)):
+                fixed = Path(tmp) / f"fixed_{index}.csv"
+                proc = self._convert(source, fixed, "--ra", str(ra),
+                                     "--dec", str(dec))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                expected = Table.read(fixed)["bjd_tdb"]
+                for i, row in enumerate(rows):
+                    if (row["ra"], row["dec"]) == (ra, dec):
+                        with self.subTest(row=i):
+                            diff_s = abs(mixed["bjd_tdb"][i] - expected[i]) * 86400
+                            self.assertLess(diff_s, 0.001)
+
     def test_two_targets_match_separate_runs(self):
         # The issue's Done-when: a two-row table with different targets in
         # each row gives the same results as two single-target runs.

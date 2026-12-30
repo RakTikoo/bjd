@@ -83,6 +83,17 @@ $ bjd convert examples/times.fits --time-col jd_utc --format jd --scale utc \
       --out examples/times_bjd_fits.csv
 ```
 
+If a night alternates between two targets, keep the observations in time
+order. In `examples/times_multi.csv`, each row carries its own `ra` and
+`dec` in degrees. The result for each row matches a separate conversion
+using that target's fixed coordinates.
+
+```console
+$ bjd convert examples/times_multi.csv --time-col jd_utc --format jd --scale utc \
+      --ra-col ra --dec-col dec --site "-24.6272,-70.4042,2635" \
+      --out times_multi_bjd.csv
+```
+
 Forget the scale, and this happens instead:
 
 ```console
