@@ -48,6 +48,16 @@ jd_utc,exposure_s,note,bjd_tdb
 ...
 ```
 
+If your table holds MJD times instead of JD, the same conversion works
+with `--format mjd` on the MJD column — `examples/times_mjd.csv` holds the
+same rows with `mjd_utc` equal to `jd_utc` minus 2400000.5:
+
+```console
+$ bjd convert examples/times_mjd.csv --time-col mjd_utc --format mjd --scale utc --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635" --out times_bjd_mjd.csv
+```
+
+This produces the same `bjd_tdb` values as the JD run above.
+
 The site is half of the correction. The same command for Mauna Kea instead
 of Paranal:
 
