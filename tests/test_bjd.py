@@ -73,6 +73,14 @@ class FormatTests(unittest.TestCase):
         diff_s = abs(float(bjd.jd[0]) - core.KNOWN_BJD_TDB) * 86400.0
         self.assertLess(diff_s, 0.05)
 
+    def test_mjd_example_matches_jd_example(self):
+        jd_tbl = Table.read(ROOT / "examples" / "times.csv", format="csv")
+        mjd_tbl = Table.read(ROOT / "examples" / "times_mjd.csv", format="csv")
+        bjd_jd, _ = core.to_bjd_tdb(jd_tbl["jd_utc"], "jd", "utc", RA, DEC, self.location)
+        bjd_mjd, _ = core.to_bjd_tdb(mjd_tbl["mjd_utc"], "mjd", "utc", RA, DEC, self.location)
+        for a, b in zip(bjd_jd.jd, bjd_mjd.jd):
+            self.assertLess(abs(float(a) - float(b)) * 86400.0, 1e-4)
+
     def test_iso_input(self):
         # 2023-02-25 00:00:00 UTC is the same instant as JD 2460000.5.
         bjd, _ = core.to_bjd_tdb(["2023-02-25 00:00:00"], "iso", "utc",

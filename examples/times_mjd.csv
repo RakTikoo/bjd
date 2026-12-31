@@ -1,0 +1,6 @@
+mjd_utc,exposure_s,note
+60000.0,60,transit ingress
+60000.01,60,transit mid
+60000.02,60,transit egress
+60001.0,60,next night ingress
+60001.01,60,next night mid
