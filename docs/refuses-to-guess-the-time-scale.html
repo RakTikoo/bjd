@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>error: --scale is required, and bjd refuses to guess it — bjd by RakTikoo</title>
+<meta name="description" content="bjd stops with exit code 2 when --scale is missing: a column of Julian dates does not say which time scale it is in, and UTC, TT, TAI and TDB differ by more than a minute. Why there is no default, and how to find the scale your times are actually in.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>error: --scale is required, and bjd refuses to guess it</h1>
+
+<p>You ran the conversion and got no output file — just this
+error and exit code 2. That is
+<a href="https://github.com/RakTikoo/bjd">bjd by RakTikoo</a>
+working as designed. A column of Julian dates does not say
+which time scale it is in, and the tool will not pick one for
+you: <code>--format</code> and <code>--scale</code> have no
+defaults, on purpose.</p>
+
+<h2>Why a guess is too expensive</h2>
+
+<p>UTC, TT, TAI and TDB are different readings of the same
+instant. TDB−UTC alone is about 69 seconds in recent years
+(69.185 s in the tool's built-in reference case), and the
+light-travel correction to the barycentre adds up to roughly
+500 s more. If the scale is assumed wrong, every converted time
+shifts silently by the scale difference — enough to fake an
+exoplanet transit timing variation (Eastman et al. 2010). A
+refusal you can see is cheaper than a wrong answer you cannot.
+The same rule covers <code>--format</code>: read as JD versus
+MJD, the same numbers differ by 2,400,000.5 days.</p>
+
+<h2>The refusal</h2>
+
+<p>On the shipped example file (<code>examples/times.csv</code>,
+five JD times), leaving <code>--scale</code> off prints:</p>
+
+<pre><code>$ bjd convert times.csv --time-col jd_utc --format jd \
+      --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635"
+error: --scale is required, and bjd refuses to guess it.
+UTC, TT, TAI and TDB readings of the same instant differ by more than a minute. Assuming the wrong scale silently shifts every time -- enough to fake an exoplanet transit timing variation (Eastman et al. 2010). State it explicitly: --scale utc, --scale tt, --scale tai or --scale tdb.
+$ echo $?
+2</code></pre>
+
+<p>Nothing is written and nothing is converted. The message
+goes to stderr, so a pipeline sees the failure as a failure.</p>
+
+<h2>Finding the scale your times are in</h2>
+
+<p>The scale is a fact about where the column came from, not
+about the numbers. Look where the times were produced: a FITS
+header carries <code>TIMESYS</code>; camera and pipeline
+software document the clock their timestamps use; a column
+named <code>jd_utc</code> is a claim worth checking against
+that documentation, not proof by itself. Once the scale is
+stated, the same command runs:</p>
+
+<pre><code>$ bjd convert times.csv --time-col jd_utc --format jd --scale utc \
+      --ra 84.291188 --dec -20.273999 --site "-24.6272,-70.4042,2635"
+converted 5 rows from times.csv
+  time column : jd_utc (jd, UTC) -&gt; bjd_tdb (BJD_TDB)
+  target      : RA 84.291188 deg, Dec -20.273999 deg (ICRS)
+  site        : lat -24.627200, lon -70.404200, height 2635 m
+  median shift applied: +171.94 s (min +165.99 s, max +172.06 s)
+  output      : times_bjd.csv</code></pre>
+
+<p>The +172 s shift is the scale offset plus the light-travel
+term — a concrete picture of the size of error a guessed scale
+puts at risk. The full demo is on the
+<a href="convert-a-csv-of-observation-times-to-bjd-tdb.html">how
+to convert a CSV of observation times to BJD_TDB</a> page.
+Install it with:</p>
+
+<pre><code>pip install bjd</code></pre>
+
+<h2>Honest limits</h2>
+
+<p>bjd converts what you declare; it cannot detect a scale
+that is stated confidently and wrong — a column labelled UTC
+that is really TT converts cleanly to a wrong answer, and no
+converter can tell from the numbers alone. The precision the
+README states holds for 1900–2100: outside that range the tool
+still converts, but prints a warning that the built-in
+ephemeris and leap-second tables do not guarantee the usual
+precision there. ISO time strings with a trailing
+<code>Z</code> are refused rather than read as UTC — state the
+scale with <code>--scale</code> instead. The full limits list
+is on the <a href="index.html">index page</a>; the test numbers
+are on the <a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/bjd">bjd by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
