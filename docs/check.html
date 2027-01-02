@@ -144,7 +144,7 @@
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
 <script>
 "use strict";
-const SAMPLE = "jd_utc,exposure_s,note\n2460000.5,60,transit ingress\n2460000.51,60,transit mid\n2460000.52,60,transit egress\n2460000.53,60,after transit\n2460000.54,60,baseline\n";
+const SAMPLE = "jd_utc,exposure_s,note\n2460000.5,60,transit ingress\n2460000.51,60,transit mid\n2460000.52,60,transit egress\n2460001.5,60,next night ingress\n2460001.51,60,next night mid\n";
 let pyodide=null, lastResult=null, lastOutCsv="", lastName="table.csv", fileBytes=null, sourceDesc="pasted text";
 const $=(id)=>document.getElementById(id);
 async function init(){
@@ -175,7 +175,7 @@ async function runConvert(){
   else{
     const text=$("csv").value;
     if(!text.trim()){ $("status").textContent="Paste a CSV table, upload a file, or use the sample first."; return; }
-    if(lastName==="table.csv"||/\.(csv)$/i.test(lastName)){ lastName="table.csv"; }
+    if(sourceDesc==="pasted text"){ lastName="table.csv"; }
     bytes=new TextEncoder().encode(text);
   }
   if(!$("timecol").value.trim()){ $("status").textContent="Name the time column first — bjd will not guess that either."; return; }
