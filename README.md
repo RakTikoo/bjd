@@ -19,6 +19,8 @@ If you do not state `--format` and `--scale`, `bjd` refuses and tells you
 why. That refusal is the product.
 
 **Quick install:** `pip install bjd`
+**Web page:** https://raktikoo.github.io/tools/bjd/
+
 (Python 3.10+, Astropy 6+; runs fully offline). Details under
 [Install](#install).
 
